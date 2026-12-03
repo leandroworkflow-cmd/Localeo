@@ -8,7 +8,7 @@ export default async function handler(req: any, res: any) {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      items: [{ title: 'Caução - Locação de moto', quantity: 1, unit_price: 500, currency_id: 'BRL' }],
+      items: [{ title: 'Caução - Locação de moto', quantity: 1, unit_price: 400, currency_id: 'BRL' }],
       external_reference: user.id,
       notification_url: `${site}/api/webhook`,
       back_urls: { success: site, failure: site, pending: site },

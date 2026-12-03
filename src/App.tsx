@@ -5,24 +5,31 @@ const sb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_
 
 const css = `
 *{box-sizing:border-box}
-body{margin:0;background:#0b0b0f;color:#f2f2f2;font-family:system-ui,sans-serif}
+body{margin:0;background:#000;color:#f5f5f5;font-family:system-ui,sans-serif}
 .wrap{max-width:980px;margin:0 auto;padding:16px}
-.hero{text-align:center;padding:40px 16px;border-radius:18px;margin:12px 0 24px;background:linear-gradient(135deg,#ff6a00,#c1121f 70%,#1a1a22)}
-.hero h1{margin:0 0 8px;font-size:34px}.hero p{margin:0;opacity:.9}
+.hero{text-align:center;padding:48px 16px;border-radius:18px;margin:12px 0 24px;background:#0d0d0d;border:1px solid #FFD400}
+.hero h1{margin:12px 0 10px;font-size:32px;color:#fff;line-height:1.15}.hero h1 span{color:#FFD400}.hero p{margin:0;color:#ddd;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}.chips span{border:1px solid #333;border-radius:99px;padding:6px 12px;font-size:13px;color:#ddd}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
-.t{text-align:center;margin:24px 0 16px}
-.mut{color:#9a9aa6;font-size:14px}
+.t{text-align:center;margin:28px 0 16px;color:#FFD400}
+.mut{color:#9a9a9a;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
-.card{background:#16161d;border:1px solid #26262f;border-radius:16px;overflow:hidden}
-.card img{width:100%;height:190px;object-fit:cover;display:block;background:#222}
+.card{background:#111;border:1px solid #2a2a2a;border-radius:16px;overflow:hidden}
+.card:hover{border-color:#FFD400}
+.card img{width:100%;height:210px;object-fit:cover;display:block;background:#1a1a1a}
 .pad{padding:14px}
-.price{color:#ff8a2b;font-size:22px;font-weight:700}.price small{font-size:13px;color:#9a9aa6;font-weight:400}
-.box{background:#16161d;border:1px solid #26262f;border-radius:16px;padding:18px;margin:12px auto;max-width:480px}
-input,textarea{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #33333f;background:#0f0f14;color:#fff;font-size:15px}
-button,.fbtn{padding:11px 18px;border:0;border-radius:10px;background:#ff6a00;color:#fff;font-weight:600;cursor:pointer;font-size:14px;display:inline-block}
-button.sec,.fbtn{background:#262631;border:1px solid #33333f}
-button.on{background:#c1121f}
-.tag{display:inline-block;padding:2px 10px;border-radius:99px;background:#262631;font-size:12px}
+.price{color:#FFD400;font-size:24px;font-weight:800}.price small{font-size:13px;color:#9a9a9a;font-weight:400}
+.box{background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:18px;margin:12px auto;max-width:480px}
+input,textarea{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#000;color:#fff;font-size:15px}
+input:focus,textarea:focus{outline:none;border-color:#FFD400}
+button,.fbtn{padding:11px 18px;border:0;border-radius:10px;background:#FFD400;color:#000;font-weight:700;cursor:pointer;font-size:14px;display:inline-block}
+button.sec,.fbtn{background:#1c1c1c;color:#FFD400;border:1px solid #FFD400}
+button.on{background:#ff3b30;color:#fff}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;background:#1c1c1c;border:1px solid #FFD400;color:#FFD400;font-size:12px}
+.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.passo{background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:16px}
+.num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:#FFD400;color:#000;font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
+.sel{display:inline-block;background:#FFD400;color:#000;font-weight:700;border-radius:99px;padding:3px 12px;font-size:12px;margin-bottom:8px}
 `
 
 async function up(bucket: string, path: string, f: File) {
@@ -48,8 +55,16 @@ function Vitrine() {
   useEffect(() => { sb.from('motos').select('*').eq('disponivel', true).order('created_at', { ascending: false }).then(r => setM(r.data || [])) }, [])
   return (
     <section>
-      <h2 className="t">🏍️ Motos disponíveis para alugar</h2>
-      {!m.length && <p className="mut" style={{ textAlign: 'center' }}>Novos modelos em breve.</p>}
+      <h2 className="t">Moto disponível para alugar</h2>
+      {!m.length && (
+        <div className="grid"><div className="card">
+          <img src="/pop110i.jpg" alt="Honda POP 110i" />
+          <div className="pad"><span className="sel">MOTO DISPONÍVEL</span><br /><b>Honda POP 110i</b>
+            <p className="mut">Econômica, prática e ideal para o dia a dia e entregas.</p>
+            <div className="price">R$ 25,00<small> /dia</small></div>
+            <p className="mut">R$ 175,00 por semana · Caução R$ 400,00</p></div>
+        </div></div>
+      )}
       <div className="grid">
         {m.map(x => (
           <div className="card" key={x.id}>
@@ -57,7 +72,7 @@ function Vitrine() {
             <div className="pad">
               <b>{x.modelo}</b>
               <p className="mut">{x.descricao}</p>
-              <div className="price">{brl(x.preco_semana)}<small> /semana</small></div>
+              <div className="price">{brl(x.preco_semana / 7)}<small> /dia</small></div><p className="mut">{brl(x.preco_semana)} por semana · Caução R$ 400,00</p>
             </div>
           </div>
         ))}
@@ -67,12 +82,30 @@ function Vitrine() {
 }
 
 function Hero() {
-  return <div className="hero"><h1>🏍️ Aluguel de Motos</h1><p>Cadastre-se, pague a caução e retire sua moto.</p></div>
+  return (
+    <div className="hero">
+      <img src="/logo.png" alt="Localeo" style={{ width: 240, maxWidth: '70%' }} />
+      <h1>Alugue sua moto <span>rápido,</span><br />fácil e sem burocracia</h1>
+      <p>Alugue sua <b style={{ color: '#FFD400' }}>Honda Pop 110i</b> e rode com segurança, economia e total liberdade.</p>
+      <div className="chips"><span>📅 Planos por diária, semana ou mês</span><span>🛡️ Seguro incluso</span><span>🎧 Suporte quando precisar</span></div>
+    </div>
+  )
+}
+
+function Passos() {
+  const p = [['Crie sua conta', 'Cadastro rápido com e-mail e senha.'], ['Envie seus documentos', 'CPF, celular, CNH e comprovante de endereço, 100% online.'], ['Pague a caução e retire', 'Caução de R$ 400 no Pix, crédito ou débito, e retire sua moto.'], ['Rode com liberdade', 'Envie a foto do odômetro toda semana.']]
+  return (
+    <section>
+      <h2 className="t">Como funciona o aluguel</h2>
+      <div className="passos">{p.map((x, i) => <div className="passo" key={i}><div className="num">{i + 1}</div><b>{x[0]}</b><p className="mut">{x[1]}</p></div>)}</div>
+    </section>
+  )
 }
 
 function Login() {
   const [email, setEmail] = useState(''), [senha, setSenha] = useState('')
   const go = async (novo: boolean) => {
+    if (!email || !senha) return alert('Digite e-mail e senha')
     const { error } = novo ? await sb.auth.signUp({ email, password: senha }) : await sb.auth.signInWithPassword({ email, password: senha })
     if (error) alert(error.message); else if (novo) alert('Conta criada! Se pedir, confirme no seu e-mail.')
   }
@@ -85,6 +118,7 @@ function Login() {
         <button onClick={() => go(false)}>Entrar</button> <button className="sec" onClick={() => go(true)}>Criar conta</button>
       </div>
       <Vitrine />
+      <Passos />
     </div>
   )
 }
@@ -151,11 +185,11 @@ function Pagamento({ uid, perfil }: any) {
   const [pago, setPago] = useState(false)
   useEffect(() => { sb.from('pagamentos').select('id').eq('user_id', uid).eq('status', 'approved').then(r => setPago(!!r.data?.length)) }, [])
   if (!perfil) return <div className="box"><p>Finalize o cadastro primeiro.</p></div>
-  if (pago) return <div className="box"><p>✅ Caução de R$ 500 paga.</p></div>
+  if (pago) return <div className="box"><p>✅ Caução de R$ 400 paga.</p></div>
   const pagar = async () => { const { url } = await api('pagar'); if (url) location.href = url; else alert('Erro ao gerar pagamento') }
   return (
     <div className="box">
-      <h3>Caução: R$ 500,00</h3>
+      <h3>Caução: R$ 400,00</h3>
       <p className="mut">Pague com Pix, cartão de crédito ou débito.</p>
       <button onClick={pagar}>Pagar caução</button>
     </div>
@@ -185,9 +219,9 @@ function Frota() {
     <div>
       <div className="box">
         <h3>Adicionar moto</h3>
-        <input placeholder="Modelo (ex: Honda CG 160)" value={f.modelo} onChange={e => setF({ ...f, modelo: e.target.value })} />
+        <input placeholder="Modelo (ex: Honda POP 110i)" value={f.modelo} onChange={e => setF({ ...f, modelo: e.target.value })} />
         <textarea placeholder="Descrição" value={f.descricao} onChange={e => setF({ ...f, descricao: e.target.value })} />
-        <input placeholder="Preço por semana (ex: 250)" inputMode="decimal" value={f.preco_semana} onChange={e => setF({ ...f, preco_semana: e.target.value })} />
+        <input placeholder="Preço por semana (ex: 175)" inputMode="decimal" value={f.preco_semana} onChange={e => setF({ ...f, preco_semana: e.target.value })} />
         <FileBtn label={foto ? foto.name : 'Foto da moto'} accept="image/*" onFile={setFoto} />
         <p><button disabled={busy} onClick={add}>{busy ? 'Salvando…' : 'Adicionar'}</button></p>
       </div>
@@ -258,7 +292,7 @@ export default function App() {
           {isAdmin && <Tab id="admin">Cadastros</Tab>}
           <button className="sec" onClick={() => sb.auth.signOut()}>Sair</button>
         </div>
-        {aba === 'inicio' && <Vitrine />}
+        {aba === 'inicio' && <><Vitrine /><Passos /></>}
         {aba === 'cadastro' && <Cadastro uid={uid} perfil={perfil} reload={reload} />}
         {aba === 'caucao' && <Pagamento uid={uid} perfil={perfil} />}
         {aba === 'odometro' && aprovado && <Odometro uid={uid} />}
