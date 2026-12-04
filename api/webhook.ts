@@ -8,8 +8,9 @@ export default async function handler(req: any, res: any) {
   })
   const p = await r.json()
   if (p.external_reference) {
+    const [uid, tipo] = String(p.external_reference).split('|')
     await admin.from('pagamentos').upsert(
-      { user_id: p.external_reference, valor: p.transaction_amount, status: p.status, mp_id: String(p.id) },
+      { user_id: uid, valor: p.transaction_amount, status: p.status, mp_id: String(p.id), tipo: tipo || 'caucao' },
       { onConflict: 'mp_id' })
   }
   res.status(200).end()

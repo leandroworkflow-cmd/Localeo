@@ -199,15 +199,33 @@ function Odometro({ uid }: any) {
 
 function Pagamento({ uid, perfil }: any) {
   const [pago, setPago] = useState(false)
-  useEffect(() => { sb.from('pagamentos').select('id').eq('user_id', uid).eq('status', 'approved').then(r => setPago(!!r.data?.length)) }, [])
+  useEffect(() => { sb.from('pagamentos').select('id').eq('user_id', uid).eq('tipo', 'caucao').eq('status', 'approved').then(r => setPago(!!r.data?.length)) }, [])
   if (!perfil) return <div className="box"><p>Finalize o cadastro primeiro.</p></div>
   if (pago) return <div className="box"><p>✅ Caução de R$ 400 paga.</p></div>
-  const pagar = async () => { const { url } = await api('pagar'); if (url) location.href = url; else alert('Erro ao gerar pagamento') }
+  const pagar = async () => { const { url } = await api('pagar?tipo=caucao'); if (url) location.href = url; else alert('Erro ao gerar pagamento') }
   return (
     <div className="box">
       <h3>Caução: R$ 400,00</h3>
       <p className="mut">Pague com Pix, cartão de crédito ou débito.</p>
       <button onClick={pagar}>Pagar caução</button>
+    </div>
+  )
+}
+
+function PagarSemana({ uid, perfil }: any) {
+  const [lista, setLista] = useState<any[]>([])
+  useEffect(() => { sb.from('pagamentos').select('*').eq('user_id', uid).eq('tipo', 'semana').order('created_at', { ascending: false }).then(r => setLista(r.data || [])) }, [])
+  if (perfil?.status !== 'aprovado') return <div className="box"><p>O pagamento semanal libera depois da aprovação do seu cadastro.</p></div>
+  const pagar = async () => { const { url } = await api('pagar?tipo=semana'); if (url) location.href = url; else alert('Erro ao gerar pagamento') }
+  const rot: any = { approved: 'Pago ✓', pending: 'Pendente', in_process: 'Em análise', rejected: 'Recusado' }
+  return (
+    <div className="box">
+      <h3>Pagar semana</h3>
+      <div className="price">R$ 175,00<small> /semana</small></div>
+      <p className="mut">Pague com Pix, cartão de crédito ou débito.</p>
+      <button onClick={pagar}>Pagar semana</button>
+      {lista.length > 0 && <h4>Histórico</h4>}
+      {lista.map(p => <p key={p.id} className="mut">{new Date(p.created_at).toLocaleDateString('pt-BR')} — {brl(p.valor)} — {rot[p.status] || p.status}</p>)}
     </div>
   )
 }
@@ -319,6 +337,7 @@ export default function App() {
           <Tab id="inicio">Início</Tab>
           {!isAdmin && <Tab id="cadastro">Cadastro</Tab>}
           {!isAdmin && <Tab id="caucao">Caução</Tab>}
+          {!isAdmin && <Tab id="semana">Pagar semana</Tab>}
           {aprovado && <Tab id="odometro">Odômetro</Tab>}
           {isAdmin && <Tab id="frota">Frota</Tab>}
           {isAdmin && <Tab id="admin">Cadastros</Tab>}
@@ -327,6 +346,7 @@ export default function App() {
         {aba === 'inicio' && <><Vitrine /><Passos /></>}
         {aba === 'cadastro' && <Cadastro uid={uid} perfil={perfil} reload={reload} />}
         {aba === 'caucao' && <Pagamento uid={uid} perfil={perfil} />}
+        {aba === 'semana' && <PagarSemana uid={uid} perfil={perfil} />}
         {aba === 'odometro' && aprovado && <Odometro uid={uid} />}
         {aba === 'frota' && isAdmin && <Frota />}
         {aba === 'admin' && isAdmin && <Admin />}
