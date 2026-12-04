@@ -31,6 +31,10 @@ button.on{background:#ff3b30;color:#fff}
 .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:#FFD400;color:#000;font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
 .sel{display:inline-block;background:#FFD400;color:#000;font-weight:700;border-radius:99px;padding:3px 12px;font-size:12px;margin-bottom:8px}
 .bar button{min-height:42px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:24px;color:#FFD400;margin-top:4px}
+.kpi.al{border-color:#FFD400}
 .foot{margin:36px 0 70px;padding:20px;border-top:1px solid #FFD400;text-align:center}
 .foot a{color:#FFD400;text-decoration:none;font-weight:600}
 .foot .mut{margin:6px 0}
@@ -275,6 +279,63 @@ function Frota() {
   )
 }
 
+function Painel({ go }: any) {
+  const [d, setD] = useState<any>(null)
+  useEffect(() => {
+    (async () => {
+      const [p, pg, m, o] = await Promise.all([
+        sb.from('perfis').select('user_id,nome,status,created_at'),
+        sb.from('pagamentos').select('*').order('created_at', { ascending: false }),
+        sb.from('motos').select('id,disponivel'),
+        sb.from('odometros').select('*').order('created_at', { ascending: false }).limit(8),
+      ])
+      setD({ p: p.data || [], pg: pg.data || [], m: m.data || [], o: o.data || [] })
+    })()
+  }, [])
+  if (!d) return <p className="mut" style={{ textAlign: 'center' }}>Carregando painel…</p>
+  const nome = (id: string) => d.p.find((x: any) => x.user_id === id)?.nome || 'Sem nome'
+  const pagos = d.pg.filter((x: any) => x.status === 'approved')
+  const soma = (t?: string) => pagos.filter((x: any) => !t || x.tipo === t).reduce((a: number, x: any) => a + Number(x.valor), 0)
+  const conta = (st: string) => d.p.filter((x: any) => x.status === st).length
+  const ultima = (id: string) => pagos.filter((x: any) => x.user_id === id && x.tipo === 'semana').map((x: any) => +new Date(x.created_at)).sort((a: number, b: number) => b - a)[0]
+  const limite = Date.now() - 7 * 864e5
+  const atrasados = d.p.filter((x: any) => x.status === 'aprovado' && (ultima(x.user_id) ?? 0) < limite)
+  const rot: any = { approved: 'Pago ✓', pending: 'Pendente', in_process: 'Em análise', rejected: 'Recusado' }
+  const ver = async (path: string) => { const { data } = await sb.storage.from('docs').createSignedUrl(path, 120); if (data) window.open(data.signedUrl) }
+  const K = ({ t, v, al, onClick }: any) => <div className={'kpi' + (al ? ' al' : '')} style={onClick ? { cursor: 'pointer' } : {}} onClick={onClick}><span className="mut">{t}</span><b>{v}</b></div>
+  return (
+    <div>
+      <h3 className="t">Painel</h3>
+      <div className="kpis">
+        <K t="Cadastros pendentes" v={conta('pendente')} al={conta('pendente') > 0} onClick={() => go('admin')} />
+        <K t="Locatários aprovados" v={conta('aprovado')} />
+        <K t="Rejeitados" v={conta('rejeitado')} />
+        <K t="Motos disponíveis" v={`${d.m.filter((x: any) => x.disponivel).length}/${d.m.length}`} onClick={() => go('frota')} />
+        <K t="Caução recebida" v={brl(soma('caucao'))} />
+        <K t="Semanas recebidas" v={brl(soma('semana'))} />
+        <K t="Total recebido" v={brl(soma())} />
+        <K t="Semana sem pagar" v={atrasados.length} al={atrasados.length > 0} />
+      </div>
+      {atrasados.length > 0 && (
+        <div className="box" style={{ maxWidth: 'none' }}>
+          <h4>⚠️ Sem pagamento da semana nos últimos 7 dias</h4>
+          {atrasados.map((x: any) => <p key={x.user_id} className="mut">{x.nome || 'Sem nome'}</p>)}
+        </div>
+      )}
+      <div className="box" style={{ maxWidth: 'none' }}>
+        <h4>Últimos pagamentos</h4>
+        {!d.pg.length && <p className="mut">Nenhum pagamento ainda.</p>}
+        {d.pg.slice(0, 8).map((x: any) => <p key={x.id} className="mut">{new Date(x.created_at).toLocaleDateString('pt-BR')} — {nome(x.user_id)} — {x.tipo === 'semana' ? 'Semana' : 'Caução'} {brl(x.valor)} — {rot[x.status] || x.status}</p>)}
+      </div>
+      <div className="box" style={{ maxWidth: 'none' }}>
+        <h4>Últimas fotos de odômetro</h4>
+        {!d.o.length && <p className="mut">Nenhuma foto enviada ainda.</p>}
+        {d.o.map((x: any) => <p key={x.id} className="mut">{new Date(x.created_at).toLocaleDateString('pt-BR')} — {nome(x.user_id)} — {x.km} km <button className="sec" onClick={() => ver(x.foto_path)}>Ver foto</button></p>)}
+      </div>
+    </div>
+  )
+}
+
 function Admin() {
   const [lista, setLista] = useState<any[]>([])
   const load = async () => setLista((await sb.from('perfis').select('*').order('created_at', { ascending: false })).data || [])
@@ -316,7 +377,7 @@ function Rodape() {
 
 export default function App() {
   const [uid, setUid] = useState<string | null>(null), [perfil, setPerfil] = useState<any>(null)
-  const [isAdmin, setIsAdmin] = useState(false), [aba, setAba] = useState('inicio')
+  const [isAdmin, setIsAdmin] = useState(false), [aba, setAba] = useState(location.pathname === '/admin' ? 'painel' : 'inicio')
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => setUid(data.session?.user.id || null))
     sb.auth.onAuthStateChange((_e, s) => setUid(s?.user.id || null))
@@ -327,6 +388,7 @@ export default function App() {
     setIsAdmin(!!(await sb.rpc('is_admin')).data)
   }
   useEffect(() => { reload() }, [uid])
+  useEffect(() => { if (isAdmin) setAba(a => a === 'inicio' ? 'painel' : a) }, [isAdmin])
   const tela = !uid ? <Login /> : (() => {
     const aprovado = perfil?.status === 'aprovado'
     const Tab = ({ id, children }: any) => <button className={aba === id ? '' : 'sec'} onClick={() => setAba(id)}>{children}</button>
@@ -339,6 +401,7 @@ export default function App() {
           {!isAdmin && <Tab id="caucao">Caução</Tab>}
           {!isAdmin && <Tab id="semana">Pagar semana</Tab>}
           {aprovado && <Tab id="odometro">Odômetro</Tab>}
+          {isAdmin && <Tab id="painel">Painel</Tab>}
           {isAdmin && <Tab id="frota">Frota</Tab>}
           {isAdmin && <Tab id="admin">Cadastros</Tab>}
           <button className="sec" onClick={() => sb.auth.signOut()}>Sair</button>
@@ -348,6 +411,7 @@ export default function App() {
         {aba === 'caucao' && <Pagamento uid={uid} perfil={perfil} />}
         {aba === 'semana' && <PagarSemana uid={uid} perfil={perfil} />}
         {aba === 'odometro' && aprovado && <Odometro uid={uid} />}
+        {aba === 'painel' && (isAdmin ? <Painel go={setAba} /> : <div className="box"><p>Área restrita ao administrador.</p></div>)}
         {aba === 'frota' && isAdmin && <Frota />}
         {aba === 'admin' && isAdmin && <Admin />}
       </div>
