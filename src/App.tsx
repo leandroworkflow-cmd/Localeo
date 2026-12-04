@@ -8,19 +8,19 @@ const css = `
 body{margin:0;background:#000;color:#f5f5f5;font-family:system-ui,sans-serif}
 .wrap{max-width:980px;margin:0 auto;padding:16px}
 .hero{text-align:center;padding:48px 16px;border-radius:18px;margin:12px 0 24px;background:#0d0d0d;border:1px solid #FFD400}
-.hero h1{margin:12px 0 10px;font-size:32px;color:#fff;line-height:1.15}.hero h1 span{color:#FFD400}.hero p{margin:0;color:#ddd;font-size:16px}
+.hero h1{margin:12px 0 10px;font-size:clamp(24px,5vw,34px);color:#fff;line-height:1.15}.hero h1 span{color:#FFD400}.hero p{margin:0;color:#ddd;font-size:16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}.chips span{border:1px solid #333;border-radius:99px;padding:6px 12px;font-size:13px;color:#ddd}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
 .t{text-align:center;margin:28px 0 16px;color:#FFD400}
 .mut{color:#9a9a9a;font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,380px));justify-content:center;gap:16px}
 .card{background:#111;border:1px solid #2a2a2a;border-radius:16px;overflow:hidden}
 .card:hover{border-color:#FFD400}
-.card img{width:100%;height:210px;object-fit:cover;display:block;background:#1a1a1a}
+.card img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#1a1a1a}
 .pad{padding:14px}
 .price{color:#FFD400;font-size:24px;font-weight:800}.price small{font-size:13px;color:#9a9a9a;font-weight:400}
 .box{background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:18px;margin:12px auto;max-width:480px}
-input,textarea{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#000;color:#fff;font-size:15px}
+input,textarea{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#000;color:#fff;font-size:16px}
 input:focus,textarea:focus{outline:none;border-color:#FFD400}
 button,.fbtn{padding:11px 18px;border:0;border-radius:10px;background:#FFD400;color:#000;font-weight:700;cursor:pointer;font-size:14px;display:inline-block}
 button.sec,.fbtn{background:#1c1c1c;color:#FFD400;border:1px solid #FFD400}
@@ -30,6 +30,22 @@ button.on{background:#ff3b30;color:#fff}
 .passo{background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:16px}
 .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:#FFD400;color:#000;font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
 .sel{display:inline-block;background:#FFD400;color:#000;font-weight:700;border-radius:99px;padding:3px 12px;font-size:12px;margin-bottom:8px}
+.bar button{min-height:42px}
+.foot{margin:36px 0 70px;padding:20px;border-top:1px solid #FFD400;text-align:center}
+.foot a{color:#FFD400;text-decoration:none;font-weight:600}
+.foot .mut{margin:6px 0}
+.wpp{position:fixed;right:14px;bottom:14px;z-index:50;background:#25D366;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:99px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+img{max-width:100%}
+@media(max-width:600px){
+.wrap{padding:10px}
+.hero{padding:28px 12px;margin:8px 0 18px}
+.chips span{font-size:12px;padding:5px 10px}
+.t{font-size:20px;margin:22px 0 12px}
+.box{padding:14px}
+.bar{gap:6px}
+.bar button{flex:1 1 auto;padding:10px 12px}
+.price{font-size:22px}
+}
 `
 
 async function up(bucket: string, path: string, f: File) {
@@ -264,6 +280,22 @@ function Admin() {
   )
 }
 
+function Rodape() {
+  return (
+    <>
+      <div className="wrap">
+        <footer className="foot">
+          <b style={{ color: '#FFD400' }}>Fale com a gente</b>
+          <p className="mut">WhatsApp: <a href="https://wa.me/5531983733004" target="_blank" rel="noreferrer">(31) 98373-3004</a></p>
+          <p className="mut">E-mail: <a href="mailto:localeo@outlook.com">localeo@outlook.com</a></p>
+          <p className="mut">© Localeo · Aluguel de Motos</p>
+        </footer>
+      </div>
+      <a className="wpp" href="https://wa.me/5531983733004?text=Ol%C3%A1!%20Quero%20alugar%20a%20Honda%20POP%20110i" target="_blank" rel="noreferrer">💬 WhatsApp</a>
+    </>
+  )
+}
+
 export default function App() {
   const [uid, setUid] = useState<string | null>(null), [perfil, setPerfil] = useState<any>(null)
   const [isAdmin, setIsAdmin] = useState(false), [aba, setAba] = useState('inicio')
@@ -301,5 +333,5 @@ export default function App() {
       </div>
     )
   })()
-  return <><style>{css}</style>{tela}</>
+  return <><style>{css}</style>{tela}<Rodape /></>
 }
