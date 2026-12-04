@@ -33,6 +33,9 @@ button.on{background:#ff3b30;color:#fff}
 .bar button{min-height:42px}
 select{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#000;color:#fff;font-size:16px}
 a.fbtn{text-decoration:none}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.thumbs a,.thumbs div{flex:0 0 96px;text-align:center;text-decoration:none;color:#9a9a9a;font-size:11px}
+.card .thumbs img{width:96px;height:96px;aspect-ratio:auto;object-fit:cover;border-radius:10px;display:block}
 details{margin:8px 0}summary{cursor:pointer;color:#FFD400}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:14px}
@@ -102,9 +105,26 @@ const FileBtn = ({ label, onFile, accept = 'image/*,application/pdf', capture }:
   </label>
 )
 
+const pub = (p: string) => sb.storage.from('motos').getPublicUrl(p).data.publicUrl
+const CHECK = ['Pneus (desgaste e calibragem)', 'Freios dianteiro e traseiro', 'Farol, lanterna e setas', 'Retrovisores e buzina', 'Painel e odômetro funcionando', 'Banco e lataria (sem avarias novas)', 'Documento da moto e chave entregues']
+const norm = (t: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+
+function Galeria({ fotos }: any) {
+  if (!fotos.length) return null
+  return (
+    <div style={{ padding: '0 14px 14px' }}>
+      <p className="mut">📸 Estado atual da moto (vistoria)</p>
+      <div className="thumbs">{fotos.map((x: any) => <a key={x.id} href={pub(x.path)} target="_blank" rel="noreferrer"><img src={pub(x.path)} alt="Vistoria" /><span>{dt(x.tirada_em + 'T12:00:00')}</span></a>)}</div>
+    </div>
+  )
+}
+
 function Vitrine() {
-  const [m, setM] = useState<any[]>([])
-  useEffect(() => { sb.from('motos').select('*').eq('disponivel', true).order('created_at', { ascending: false }).then(r => setM(r.data || [])) }, [])
+  const [m, setM] = useState<any[]>([]), [fo, setFo] = useState<any[]>([])
+  useEffect(() => {
+    sb.from('motos').select('*').eq('disponivel', true).order('created_at', { ascending: false }).then(r => setM(r.data || []))
+    sb.from('moto_fotos').select('*').order('created_at').then(r => setFo(r.data || []))
+  }, [])
   return (
     <section>
       <h2 className="t">Moto disponível para alugar</h2>
@@ -126,6 +146,7 @@ function Vitrine() {
               <p className="mut">{x.descricao}</p>
               <div className="price">{brl(x.preco_semana)}<small> /semana</small></div><p className="mut">Caução R$ 400,00</p>
             </div>
+            <Galeria fotos={fo.filter(y => y.moto_id === x.id)} />
           </div>
         ))}
       </div>
@@ -284,6 +305,49 @@ function Contrato({ uid, perfil, reload }: any) {
   )
 }
 
+function Vistoria({ perfil, loc, reload }: any) {
+  const [fo, setFo] = useState<any[]>([]), [marc, setMarc] = useState<boolean[]>(CHECK.map(() => true)), [obs, setObs] = useState(''), [nome, setNome] = useState(''), [ok, setOk] = useState(false)
+  useEffect(() => {
+    if (!loc) return
+    if (loc.vistoria_snapshot) setFo(loc.vistoria_snapshot.map((x: any, i: number) => ({ id: i, ...x })))
+    else sb.from('moto_fotos').select('*').eq('moto_id', loc.moto_id).order('created_at').then(r => setFo(r.data || []))
+  }, [loc])
+  if (!loc) return <div className="box"><p>A vistoria é assinada depois que a moto for entregue. Enquanto isso, veja as fotos atuais da moto na página Início.</p></div>
+  const assinado = !!loc.aceite_vistoria_em
+  const lista = assinado ? loc.checklist : CHECK.map((t, i) => ({ item: t, ok: marc[i] }))
+  const assinar = async () => {
+    if (marc.some(v => !v) && !obs.trim()) return alert('Você desmarcou itens. Descreva o problema nas observações.')
+    if (norm(nome) !== norm(perfil.nome)) return alert('Digite seu nome completo exatamente como está no cadastro.')
+    if (!ok) return alert('Marque que está de acordo com o estado atual da moto.')
+    const { error } = await sb.rpc('assinar_vistoria', { p_loc: loc.id, p_check: lista, p_obs: obs, p_nome: nome })
+    if (error) alert(error.message); else reload()
+  }
+  return (
+    <div className="box">
+      <h3>Vistoria da moto</h3>
+      <Galeria fotos={fo} />
+      {lista.map((c: any, i: number) => (
+        <label key={i} className="mut" style={{ display: 'block' }}>
+          <input type="checkbox" checked={c.ok} disabled={assinado} onChange={e => setMarc(marc.map((v, j) => j === i ? e.target.checked : v))} style={{ display: 'inline', width: 'auto', marginRight: 8 }} />{c.item}
+        </label>
+      ))}
+      {assinado ? (
+        <>
+          {loc.aceite_obs && <p className="mut">Observações: {loc.aceite_obs}</p>}
+          <p>✅ Vistoria assinada por <b>{loc.assinatura_nome}</b> em {dt(loc.aceite_vistoria_em)}.</p>
+        </>
+      ) : (
+        <>
+          <textarea placeholder="Observações (obrigatório se desmarcar algum item)" value={obs} onChange={e => setObs(e.target.value)} />
+          <input placeholder="Digite seu nome completo para assinar" value={nome} onChange={e => setNome(e.target.value)} />
+          <label className="mut"><input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} style={{ display: 'inline', width: 'auto', marginRight: 8 }} />Estou de acordo com o estado atual da moto, conforme as fotos e o checklist acima.</label>
+          <p><button onClick={assinar}>Assinar vistoria</button></p>
+        </>
+      )}
+    </div>
+  )
+}
+
 function PagarSemana({ uid, perfil, loc }: any) {
   const [lista, setLista] = useState<any[]>([]), [oc, setOc] = useState<any[]>([]), [info, setInfo] = useState<any>(null)
   useEffect(() => {
@@ -309,6 +373,31 @@ function PagarSemana({ uid, perfil, loc }: any) {
       {lista.map(p => <p key={p.id} className="mut">{dt(p.created_at)} — {brl(p.valor)} — {rot[p.status] || p.status}</p>)}
       {oc.length > 0 && <h4>Multas, sinistros e manutenção</h4>}
       {oc.map(o => <p key={o.id} className="mut">{dt(o.created_at)} — {o.tipo}: {o.descricao} {Number(o.valor) > 0 && `(${brl(o.valor)})`}</p>)}
+    </div>
+  )
+}
+
+function FotosMoto({ moto }: any) {
+  const [fo, setFo] = useState<any[]>([]), [busy, setBusy] = useState(false)
+  const load = async () => setFo((await sb.from('moto_fotos').select('*').eq('moto_id', moto.id).order('created_at')).data || [])
+  useEffect(() => { load() }, [])
+  const add = async (f: File) => {
+    setBusy(true)
+    try {
+      const path = await up('motos', `vistoria/${moto.id}-${Date.now()}-${f.name.replace(/\s/g, '_')}`, f)
+      const { error } = await sb.from('moto_fotos').insert({ moto_id: moto.id, path, tirada_em: hojeISO() })
+      if (error) throw error
+      await load()
+    } catch (e: any) { alert(e.message) }
+    setBusy(false)
+  }
+  const del = async (x: any) => { if (!confirm('Excluir esta foto da vistoria?')) return; await sb.from('moto_fotos').delete().eq('id', x.id); load() }
+  return (
+    <div className="pad" style={{ paddingTop: 0 }}>
+      <p className="mut">📸 Fotos da vistoria ({fo.length}/5): aparecem no site com a data</p>
+      <div className="thumbs">{fo.map(x => <div key={x.id}><img src={pub(x.path)} /><span>{dt(x.tirada_em + 'T12:00:00')}</span><br /><button className="on" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => del(x)}>Excluir</button></div>)}</div>
+      {fo.length < 5 && !busy && <FileBtn label="Adicionar foto" accept="image/*" onFile={add} />}
+      {busy && <span className="mut">Enviando…</span>}
     </div>
   )
 }
@@ -361,6 +450,7 @@ function Frota() {
               <div className="price">{brl(m.preco_semana)}</div>
               <button className="sec" onClick={() => toggle(m)}>{m.disponivel ? 'Marcar alugada' : 'Marcar disponível'}</button> <button className="sec" onClick={() => rev(m)}>Revisão</button> <button className="on" onClick={() => del(m)}>Excluir</button>
             </div>
+            <FotosMoto moto={m} />
           </div>
         ) })}
       </div>
@@ -370,7 +460,7 @@ function Frota() {
 
 function Locacoes({ uid }: any) {
   const [d, setD] = useState<any>(null), [f, setF] = useState({ user_id: '', moto_id: '', km: '', venc: hojeISO() })
-  const [fotos, setFotos] = useState<FileList | null>(null), [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false)
   const load = async () => {
     const [l, p, m, i, pg] = await Promise.all([
       sb.from('locacoes').select('*').order('inicio', { ascending: false }),
@@ -391,14 +481,14 @@ function Locacoes({ uid }: any) {
   const subir = async (arq: FileList) => { const out: string[] = []; for (const a of Array.from(arq)) out.push(await up('docs', nomeArq(uid, 'vistoria', a), a)); return out }
   const entregar = async () => {
     if (!f.user_id || !f.moto_id || !f.km) return alert('Escolha o locatário, a moto e informe a km')
-    if (!fotos?.length) return alert('Envie as fotos da vistoria')
     setBusy(true)
     try {
-      const fotos_retirada = await subir(fotos)
-      const { error } = await sb.from('locacoes').insert({ user_id: f.user_id, moto_id: Number(f.moto_id), km_retirada: Number(f.km), fotos_retirada, vence_em: f.venc })
+      const { count } = await sb.from('moto_fotos').select('id', { count: 'exact', head: true }).eq('moto_id', Number(f.moto_id))
+      if (!count) throw new Error('Cadastre as fotos da vistoria dessa moto na aba Frota antes de entregar.')
+      const { error } = await sb.from('locacoes').insert({ user_id: f.user_id, moto_id: Number(f.moto_id), km_retirada: Number(f.km), vence_em: f.venc })
       if (error) throw error
       await sb.from('motos').update({ disponivel: false }).eq('id', Number(f.moto_id))
-      setF({ user_id: '', moto_id: '', km: '', venc: hojeISO() }); setFotos(null); await load()
+      setF({ user_id: '', moto_id: '', km: '', venc: hojeISO() }); await load()
     } catch (e: any) { alert(e.message) }
     setBusy(false)
   }
@@ -439,14 +529,15 @@ function Locacoes({ uid }: any) {
         <input placeholder="Km do odômetro na retirada" inputMode="numeric" value={f.km} onChange={e => setF({ ...f, km: e.target.value })} />
         <p className="mut">Primeiro vencimento da semana</p>
         <input type="date" value={f.venc} onChange={e => setF({ ...f, venc: e.target.value })} />
-        <label className="fbtn">📷 Fotos da vistoria{fotos?.length ? ` (${fotos.length})` : ''}<input type="file" multiple accept="image/*" hidden onChange={e => setFotos(e.target.files)} /></label>
         <p><button disabled={busy} onClick={entregar}>{busy ? 'Salvando…' : 'Entregar moto'}</button></p>
       </div>
       <h4>Ativas ({ativas.length})</h4>
       {ativas.map((l: any) => { const p = pessoa(l.user_id); const n = l.vence_em ? dias(l.vence_em) : 0; return (
         <div className="box" key={l.id} style={{ maxWidth: 'none' }}>
           <b>{p?.nome}</b> — {moto(l.moto_id)}<br />
-          <span className="mut">Retirada {dt(l.inicio)} · {l.km_retirada} km · vence {l.vence_em && dt(l.vence_em + 'T12:00:00')}</span> <span className="tag">{n < 0 ? `atraso ${-n}d` : n === 0 ? 'vence hoje' : `em ${n}d`}</span>
+          <span className="mut">Retirada {dt(l.inicio)} · {l.km_retirada} km · vence {l.vence_em && dt(l.vence_em + 'T12:00:00')}</span> <span className="tag">{n < 0 ? `atraso ${-n}d` : n === 0 ? 'vence hoje' : `em ${n}d`}</span><br />
+          {l.aceite_vistoria_em ? <span className="tag">✅ Vistoria assinada em {dt(l.aceite_vistoria_em)}</span> : <span className="tag">⏳ Vistoria ainda não assinada</span>}
+          {l.aceite_vistoria_em && <details><summary>Ver checklist assinado</summary>{(l.checklist || []).map((c: any, i: number) => <p key={i} className="mut">{c.ok ? '✅' : '❌'} {c.item}</p>)}{l.aceite_obs && <p className="mut">Obs: {l.aceite_obs}</p>}<p className="mut">Assinado por {l.assinatura_nome}</p></details>}
           <p>
             <button className="sec" onClick={() => ocorrencia(l)}>Registrar multa/sinistro</button>{' '}
             <label className="fbtn">📷 Receber moto<input type="file" multiple accept="image/*" hidden onChange={e => devolver(l, e.target.files)} /></label>{' '}
@@ -600,6 +691,7 @@ export default function App() {
           {!isAdmin && <Tab id="cadastro">Cadastro</Tab>}
           {!isAdmin && <Tab id="caucao">Caução</Tab>}
           {!isAdmin && <Tab id="contrato">Contrato</Tab>}
+          {!isAdmin && <Tab id="vistoria">Vistoria</Tab>}
           {!isAdmin && <Tab id="semana">Pagar semana</Tab>}
           {aprovado && <Tab id="odometro">Odômetro</Tab>}
           {isAdmin && <Tab id="painel">Painel</Tab>}
@@ -609,10 +701,12 @@ export default function App() {
           <button className="sec" onClick={() => sb.auth.signOut()}>Sair</button>
         </div>
         {loc && dias(loc.vence_em) < 0 && <div className="box" style={{ borderColor: '#ff3b30', maxWidth: 'none' }}>⚠️ Sua semana está em atraso há {-dias(loc.vence_em)} dia(s). Pague na aba Pagar semana.</div>}
+        {loc && !loc.aceite_vistoria_em && <div className="box" style={{ borderColor: '#FFD400', maxWidth: 'none' }}>📝 Assine a vistoria da moto na aba Vistoria.</div>}
         {aba === 'inicio' && <><Vitrine /><Passos /></>}
         {aba === 'cadastro' && <Cadastro uid={uid} perfil={perfil} reload={reload} />}
         {aba === 'caucao' && <Pagamento uid={uid} perfil={perfil} />}
         {aba === 'contrato' && <Contrato uid={uid} perfil={perfil} reload={reload} />}
+        {aba === 'vistoria' && <Vistoria perfil={perfil} loc={loc} reload={reload} />}
         {aba === 'semana' && <PagarSemana uid={uid} perfil={perfil} loc={loc} />}
         {aba === 'locacoes' && isAdmin && <Locacoes uid={uid} />}
         {aba === 'odometro' && aprovado && <Odometro uid={uid} />}
