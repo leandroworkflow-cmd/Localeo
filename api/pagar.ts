@@ -5,7 +5,7 @@ export default async function handler(req: any, res: any) {
   if (!user) return res.status(401).json({ error: 'não autenticado' })
   const tipo = req.query?.tipo === 'semana' ? 'semana' : 'caucao'
   const item = tipo === 'semana'
-    ? { title: 'Aluguel semanal - Honda POP 110i', unit_price: 175 }
+    ? { title: 'Aluguel semanal - Honda POP 110i', unit_price: 220 }
     : { title: 'Caução - Locação de moto', unit_price: 400 }
   const site = process.env.SITE_URL
   const r = await fetch('https://api.mercadopago.com/checkout/preferences', {

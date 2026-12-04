@@ -31,6 +31,9 @@ button.on{background:#ff3b30;color:#fff}
 .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:#FFD400;color:#000;font-weight:800;align-items:center;justify-content:center;margin-bottom:8px}
 .sel{display:inline-block;background:#FFD400;color:#000;font-weight:700;border-radius:99px;padding:3px 12px;font-size:12px;margin-bottom:8px}
 .bar button{min-height:42px}
+select{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#000;color:#fff;font-size:16px}
+a.fbtn{text-decoration:none}
+details{margin:8px 0}summary{cursor:pointer;color:#FFD400}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:14px}
 .kpi b{display:block;font-size:24px;color:#FFD400;margin-top:4px}
@@ -58,10 +61,39 @@ async function up(bucket: string, path: string, f: File) {
   return path
 }
 const nomeArq = (uid: string, pasta: string, f: File) => `${uid}/${pasta}-${Date.now()}-${f.name.replace(/\s/g, '_')}`
-async function api(rota: string) {
+async function api(rota: string, body?: any) {
   const { data } = await sb.auth.getSession()
-  const r = await fetch(`/api/${rota}`, { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}` } })
+  const r = await fetch(`/api/${rota}`, { method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
   return r.json()
+}
+const hojeISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
+const dias = (iso: string) => Math.round((+new Date(iso + 'T12:00:00') - +new Date(hojeISO() + 'T12:00:00')) / 864e5)
+const dt = (x: any) => new Date(x).toLocaleDateString('pt-BR')
+const wa = (cel: string, msg: string) => { const n = (cel || '').replace(/\D/g, ''); return `https://wa.me/${n.startsWith('55') && n.length > 11 ? n : '55' + n}?text=${encodeURIComponent(msg)}` }
+const TERMOS = [
+  '1. A Localeo oferece uma plataforma para cadastro, aprovação, pagamento e acompanhamento do aluguel de motos.',
+  '2. O cadastro exige dados verdadeiros (nome, CPF, celular, CNH categoria A válida e comprovante de endereço). Dados falsos podem levar ao cancelamento.',
+  '3. A aprovação é decidida pela equipe da Localeo, que pode recusar um cadastro.',
+  '4. Caução e aluguel semanal são pagos pelo Mercado Pago (Pix, crédito ou débito), nos valores informados no app.',
+  '5. O envio semanal da foto do odômetro é obrigatório durante a locação.',
+  '6. O uso da moto segue o Contrato de Locação, que deve ser aceito no app antes da retirada.',
+]
+const PRIV = [
+  'Quem somos: Localeo – Aluguel de Motos (localeo@outlook.com).',
+  'Dados que coletamos: nome, CPF, celular, endereço, foto da CNH, comprovante de endereço, fotos do odômetro e da vistoria, histórico de pagamentos e de uso da moto.',
+  'Para que usamos: analisar seu cadastro, executar o contrato, cobrar e acompanhar a locação, cumprir obrigações legais e falar com você.',
+  'Análise por IA: os documentos enviados podem ser lidos por um serviço de inteligência artificial de terceiros (Groq) para apoiar a análise. A decisão final é sempre de uma pessoa da equipe.',
+  'Com quem compartilhamos: provedores necessários ao serviço (Supabase para armazenamento, Vercel para hospedagem, Mercado Pago para pagamentos e Groq para a análise de documentos).',
+  'Por quanto tempo guardamos: pelo tempo da locação e pelos prazos exigidos em lei.',
+  'Seus direitos (LGPD): acessar, corrigir, pedir exclusão e informações sobre o uso dos seus dados, pelo e-mail localeo@outlook.com.',
+]
+function Legal() {
+  return (
+    <div className="mut" style={{ textAlign: 'left' }}>
+      <details><summary>Termos de Uso</summary>{TERMOS.map((t, i) => <p key={i}>{t}</p>)}</details>
+      <details><summary>Política de Privacidade (LGPD)</summary>{PRIV.map((t, i) => <p key={i}>{t}</p>)}</details>
+    </div>
+  )
 }
 const brl = (n: any) => 'R$ ' + Number(n).toFixed(2).replace('.', ',')
 const FileBtn = ({ label, onFile, accept = 'image/*,application/pdf', capture }: any) => (
@@ -81,8 +113,8 @@ function Vitrine() {
           <img src="/pop110i.jpg" alt="Honda POP 110i" />
           <div className="pad"><span className="sel">MOTO DISPONÍVEL</span><br /><b>Honda POP 110i</b>
             <p className="mut">Econômica, prática e ideal para o dia a dia e entregas.</p>
-            <div className="price">R$ 25,00<small> /dia</small></div>
-            <p className="mut">R$ 175,00 por semana · Caução R$ 400,00</p></div>
+            <div className="price">R$ 220,00<small> /semana</small></div>
+            <p className="mut">Caução R$ 400,00</p></div>
         </div></div>
       )}
       <div className="grid">
@@ -92,7 +124,7 @@ function Vitrine() {
             <div className="pad">
               <b>{x.modelo}</b>
               <p className="mut">{x.descricao}</p>
-              <div className="price">{brl(x.preco_semana / 7)}<small> /dia</small></div><p className="mut">{brl(x.preco_semana)} por semana · Caução R$ 400,00</p>
+              <div className="price">{brl(x.preco_semana)}<small> /semana</small></div><p className="mut">Caução R$ 400,00</p>
             </div>
           </div>
         ))}
@@ -113,7 +145,7 @@ function Hero() {
 }
 
 function Passos() {
-  const p = [['Crie sua conta', 'Cadastro rápido com e-mail e senha.'], ['Envie seus documentos', 'CPF, celular, CNH e comprovante de endereço, 100% online.'], ['Pague a caução e retire', 'Caução de R$ 400 no Pix, crédito ou débito, e retire sua moto.'], ['Rode com liberdade', 'Envie a foto do odômetro toda semana.']]
+  const p = [['Crie sua conta', 'Cadastro rápido com e-mail e senha.'], ['Envie seus documentos', 'CPF, celular, CNH e comprovante de endereço, 100% online.'], ['Pague a caução e retire', 'Pague a caução (R$ 400), assine o contrato no app e retire sua moto.'], ['Rode com liberdade', 'Envie a foto do odômetro toda semana.']]
   return (
     <section>
       <h2 className="t">Como funciona o aluguel</h2>
@@ -145,17 +177,18 @@ function Login() {
 
 function Cadastro({ uid, perfil, reload }: any) {
   const [f, setF] = useState({ nome: perfil?.nome || '', cpf: perfil?.cpf || '', celular: perfil?.celular || '', endereco: perfil?.endereco || '' })
-  const [cnh, setCnh] = useState<File>(), [comp, setComp] = useState<File>(), [busy, setBusy] = useState(false)
+  const [cnh, setCnh] = useState<File>(), [comp, setComp] = useState<File>(), [busy, setBusy] = useState(false), [ok, setOk] = useState(!!perfil?.termos_aceitos_em)
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
   const salvar = async () => {
     if (!f.nome || !f.cpf || !f.celular || !f.endereco) return alert('Preencha todos os campos')
+    if (!ok) return alert('Aceite os Termos de Uso e a Política de Privacidade')
     if (!perfil?.cnh_path && !cnh) return alert('Envie a CNH')
     if (!perfil?.comprovante_path && !comp) return alert('Envie o comprovante de endereço')
     setBusy(true)
     try {
       const cnh_path = cnh ? await up('docs', nomeArq(uid, 'cnh', cnh), cnh) : perfil.cnh_path
       const comprovante_path = comp ? await up('docs', nomeArq(uid, 'comprovante', comp), comp) : perfil.comprovante_path
-      const { error } = await sb.from('perfis').upsert({ user_id: uid, ...f, cnh_path, comprovante_path })
+      const { error } = await sb.from('perfis').upsert({ user_id: uid, ...f, cnh_path, comprovante_path, termos_aceitos_em: perfil?.termos_aceitos_em || new Date().toISOString() })
       if (error) throw error
       await api('analisar'); await reload()
       alert('Cadastro enviado! Aguarde a aprovação.')
@@ -172,6 +205,8 @@ function Cadastro({ uid, perfil, reload }: any) {
       <FileBtn label={cnh ? cnh.name : perfil?.cnh_path ? 'CNH enviada ✓ (trocar)' : 'Enviar CNH'} onFile={setCnh} />
       <input placeholder="Endereço completo" value={f.endereco} onChange={set('endereco')} />
       <FileBtn label={comp ? comp.name : perfil?.comprovante_path ? 'Comprovante enviado ✓ (trocar)' : 'Foto ou PDF do comprovante'} onFile={setComp} />
+      <Legal />
+      <label className="mut"><input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} style={{ display: 'inline', width: 'auto', marginRight: 8 }} />Li e aceito os Termos de Uso e a Política de Privacidade</label>
       <p><button disabled={busy} onClick={salvar}>{busy ? 'Enviando e analisando…' : 'Enviar cadastro'}</button></p>
       {perfil && <p>Status: <span className="tag">{perfil.status}</span></p>}
     </div>
@@ -216,65 +251,217 @@ function Pagamento({ uid, perfil }: any) {
   )
 }
 
-function PagarSemana({ uid, perfil }: any) {
-  const [lista, setLista] = useState<any[]>([])
-  useEffect(() => { sb.from('pagamentos').select('*').eq('user_id', uid).eq('tipo', 'semana').order('created_at', { ascending: false }).then(r => setLista(r.data || [])) }, [])
+// MODELO de contrato: revisar com um advogado antes de usar.
+function Contrato({ uid, perfil, reload }: any) {
+  const [ok, setOk] = useState(false)
+  if (!perfil) return <div className="box"><p>Finalize o cadastro primeiro.</p></div>
+  const C = [
+    `LOCADORA: Localeo – Aluguel de Motos. LOCATÁRIO: ${perfil.nome}, CPF ${perfil.cpf}.`,
+    '1. Objeto: locação semanal de motocicleta (Honda POP 110i ou outra indicada no termo de retirada), sem condutor, para uso lícito do LOCATÁRIO.',
+    '2. Valor: R$ 220,00 por semana, pagos até o vencimento mostrado no app (aba Pagar semana). O atraso pode gerar cobrança e rescisão.',
+    '3. Caução: R$ 400,00, paga antes da retirada. É devolvida ao fim da locação, após vistoria, podendo ser descontados débitos, multas, danos e valores em aberto.',
+    '4. Uso: é proibido emprestar, sublocar ou deixar terceiros conduzirem a moto, usá-la em atividades ilegais ou conduzi-la sem CNH válida categoria A.',
+    '5. Multas e infrações cometidas durante a locação são de responsabilidade do LOCATÁRIO, que será indicado como condutor.',
+    '6. Manutenção: o LOCATÁRIO envia semanalmente a foto do odômetro no app e leva a moto à revisão quando solicitado. Quedas, mau uso e falta de cuidado correm por conta do LOCATÁRIO.',
+    '7. Acidente, roubo ou furto: avisar a LOCADORA imediatamente e registrar boletim de ocorrência em até 24 horas. Prejuízos não cobertos por seguro, quando houver, são do LOCATÁRIO.',
+    '8. Devolução: na data combinada, nas mesmas condições da retirada, com vistoria por fotos e km registrados.',
+    '9. Rescisão: pela LOCADORA em caso de inadimplência ou descumprimento; pelo LOCATÁRIO com a devolução da moto.',
+    '10. Dados pessoais são tratados conforme a Política de Privacidade (LGPD).',
+  ]
+  const aceitar = async () => {
+    const { error } = await sb.from('perfis').update({ contrato_aceito_em: new Date().toISOString() }).eq('user_id', uid)
+    if (error) alert(error.message); else reload()
+  }
+  return (
+    <div className="box">
+      <h3>Contrato de locação</h3>
+      {C.map((t, i) => <p key={i} className="mut">{t}</p>)}
+      {perfil.contrato_aceito_em
+        ? <p>✅ Contrato aceito em {dt(perfil.contrato_aceito_em)}.</p>
+        : <><label className="mut"><input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} style={{ display: 'inline', width: 'auto', marginRight: 8 }} />Li e aceito o contrato</label>
+          <p><button disabled={!ok} onClick={aceitar}>Aceitar e assinar</button></p></>}
+    </div>
+  )
+}
+
+function PagarSemana({ uid, perfil, loc }: any) {
+  const [lista, setLista] = useState<any[]>([]), [oc, setOc] = useState<any[]>([]), [info, setInfo] = useState<any>(null)
+  useEffect(() => {
+    sb.from('pagamentos').select('*').eq('user_id', uid).eq('tipo', 'semana').order('created_at', { ascending: false }).then(r => setLista(r.data || []))
+    sb.from('ocorrencias').select('*').eq('user_id', uid).order('created_at', { ascending: false }).then(r => setOc(r.data || []))
+    if (loc) Promise.all([sb.from('motos').select('modelo').eq('id', loc.moto_id).maybeSingle(), sb.from('motos_info').select('placa').eq('moto_id', loc.moto_id).maybeSingle()]).then(([a, b]) => setInfo({ modelo: a.data?.modelo, placa: b.data?.placa }))
+  }, [loc])
   if (perfil?.status !== 'aprovado') return <div className="box"><p>O pagamento semanal libera depois da aprovação do seu cadastro.</p></div>
+  if (!loc) return <div className="box"><p>Você ainda não retirou a moto. Depois da retirada, o vencimento e o pagamento semanal aparecem aqui.</p></div>
+  const n = dias(loc.vence_em)
+  const sit = n < 0 ? `Em atraso há ${-n} dia(s)` : n === 0 ? 'Vence hoje' : `Vence em ${n} dia(s)`
   const pagar = async () => { const { url } = await api('pagar?tipo=semana'); if (url) location.href = url; else alert('Erro ao gerar pagamento') }
   const rot: any = { approved: 'Pago ✓', pending: 'Pendente', in_process: 'Em análise', rejected: 'Recusado' }
   return (
     <div className="box">
       <h3>Pagar semana</h3>
-      <div className="price">R$ 175,00<small> /semana</small></div>
+      <p className="mut">🏍️ {info?.modelo} {info?.placa && `· ${info.placa}`}</p>
+      <p>Próximo vencimento: <b>{dt(loc.vence_em + 'T12:00:00')}</b> <span className="tag" style={n < 0 ? { borderColor: '#ff3b30', color: '#ff3b30' } : {}}>{sit}</span></p>
+      <div className="price">R$ 220,00<small> /semana</small></div>
       <p className="mut">Pague com Pix, cartão de crédito ou débito.</p>
       <button onClick={pagar}>Pagar semana</button>
       {lista.length > 0 && <h4>Histórico</h4>}
-      {lista.map(p => <p key={p.id} className="mut">{new Date(p.created_at).toLocaleDateString('pt-BR')} — {brl(p.valor)} — {rot[p.status] || p.status}</p>)}
+      {lista.map(p => <p key={p.id} className="mut">{dt(p.created_at)} — {brl(p.valor)} — {rot[p.status] || p.status}</p>)}
+      {oc.length > 0 && <h4>Multas, sinistros e manutenção</h4>}
+      {oc.map(o => <p key={o.id} className="mut">{dt(o.created_at)} — {o.tipo}: {o.descricao} {Number(o.valor) > 0 && `(${brl(o.valor)})`}</p>)}
     </div>
   )
 }
 
 function Frota() {
-  const [lista, setLista] = useState<any[]>([])
-  const [f, setF] = useState({ modelo: '', descricao: '', preco_semana: '' }), [foto, setFoto] = useState<File>(), [busy, setBusy] = useState(false)
-  const load = async () => setLista((await sb.from('motos').select('*').order('created_at', { ascending: false })).data || [])
+  const [lista, setLista] = useState<any[]>([]), [inf, setInf] = useState<any[]>([])
+  const [f, setF] = useState({ modelo: '', descricao: '', preco_semana: '220', placa: '', chassi: '', rev: '' }), [foto, setFoto] = useState<File>(), [busy, setBusy] = useState(false)
+  const load = async () => {
+    setLista((await sb.from('motos').select('*').order('created_at', { ascending: false })).data || [])
+    setInf((await sb.from('motos_info').select('*')).data || [])
+  }
   useEffect(() => { load() }, [])
   const add = async () => {
-    if (!f.modelo || !f.preco_semana || !foto) return alert('Informe modelo, preço e foto')
+    if (!f.modelo || !f.preco_semana || !foto || !f.placa) return alert('Informe modelo, placa, preço e foto')
     setBusy(true)
     try {
       const p = await up('motos', `${Date.now()}-${foto.name.replace(/\s/g, '_')}`, foto)
       const foto_url = sb.storage.from('motos').getPublicUrl(p).data.publicUrl
-      const { error } = await sb.from('motos').insert({ ...f, preco_semana: Number(f.preco_semana), foto_url })
+      const { data, error } = await sb.from('motos').insert({ modelo: f.modelo, descricao: f.descricao, preco_semana: Number(f.preco_semana), foto_url }).select('id').single()
       if (error) throw error
-      setF({ modelo: '', descricao: '', preco_semana: '' }); setFoto(undefined); load()
+      const r = await sb.from('motos_info').insert({ moto_id: data.id, placa: f.placa.toUpperCase(), chassi: f.chassi, proxima_revisao_km: f.rev ? Number(f.rev) : null })
+      if (r.error) throw r.error
+      setF({ modelo: '', descricao: '', preco_semana: '220', placa: '', chassi: '', rev: '' }); setFoto(undefined); load()
     } catch (e: any) { alert(e.message) }
     setBusy(false)
   }
   const toggle = async (m: any) => { await sb.from('motos').update({ disponivel: !m.disponivel }).eq('id', m.id); load() }
   const del = async (m: any) => { if (confirm('Excluir esta moto?')) { await sb.from('motos').delete().eq('id', m.id); load() } }
+  const rev = async (m: any) => { const v = prompt('Próxima revisão em quantos km?'); if (!v) return; await sb.from('motos_info').upsert({ moto_id: m.id, proxima_revisao_km: Number(v) }); load() }
   return (
     <div>
       <div className="box">
         <h3>Adicionar moto</h3>
         <input placeholder="Modelo (ex: Honda POP 110i)" value={f.modelo} onChange={e => setF({ ...f, modelo: e.target.value })} />
+        <input placeholder="Placa" value={f.placa} onChange={e => setF({ ...f, placa: e.target.value })} />
+        <input placeholder="Chassi (opcional)" value={f.chassi} onChange={e => setF({ ...f, chassi: e.target.value })} />
         <textarea placeholder="Descrição" value={f.descricao} onChange={e => setF({ ...f, descricao: e.target.value })} />
-        <input placeholder="Preço por semana (ex: 175)" inputMode="decimal" value={f.preco_semana} onChange={e => setF({ ...f, preco_semana: e.target.value })} />
+        <input placeholder="Preço por semana (ex: 220)" inputMode="decimal" value={f.preco_semana} onChange={e => setF({ ...f, preco_semana: e.target.value })} />
+        <input placeholder="Próxima revisão em km (opcional)" inputMode="numeric" value={f.rev} onChange={e => setF({ ...f, rev: e.target.value })} />
         <FileBtn label={foto ? foto.name : 'Foto da moto'} accept="image/*" onFile={setFoto} />
         <p><button disabled={busy} onClick={add}>{busy ? 'Salvando…' : 'Adicionar'}</button></p>
       </div>
       <div className="grid">
-        {lista.map(m => (
+        {lista.map(m => { const i = inf.find(x => x.moto_id === m.id); return (
           <div className="card" key={m.id}>
             {m.foto_url && <img src={m.foto_url} />}
             <div className="pad">
               <b>{m.modelo}</b> <span className="tag">{m.disponivel ? 'disponível' : 'indisponível'}</span>
+              {i?.placa && <p className="mut">Placa {i.placa}{i.proxima_revisao_km ? ` · revisão em ${i.proxima_revisao_km} km` : ''}</p>}
               <div className="price">{brl(m.preco_semana)}</div>
-              <button className="sec" onClick={() => toggle(m)}>{m.disponivel ? 'Marcar alugada' : 'Marcar disponível'}</button> <button className="on" onClick={() => del(m)}>Excluir</button>
+              <button className="sec" onClick={() => toggle(m)}>{m.disponivel ? 'Marcar alugada' : 'Marcar disponível'}</button> <button className="sec" onClick={() => rev(m)}>Revisão</button> <button className="on" onClick={() => del(m)}>Excluir</button>
             </div>
           </div>
-        ))}
+        ) })}
       </div>
+    </div>
+  )
+}
+
+function Locacoes({ uid }: any) {
+  const [d, setD] = useState<any>(null), [f, setF] = useState({ user_id: '', moto_id: '', km: '', venc: hojeISO() })
+  const [fotos, setFotos] = useState<FileList | null>(null), [busy, setBusy] = useState(false)
+  const load = async () => {
+    const [l, p, m, i, pg] = await Promise.all([
+      sb.from('locacoes').select('*').order('inicio', { ascending: false }),
+      sb.from('perfis').select('user_id,nome,celular,status,contrato_aceito_em'),
+      sb.from('motos').select('id,modelo,disponivel'),
+      sb.from('motos_info').select('moto_id,placa'),
+      sb.from('pagamentos').select('user_id,tipo,status'),
+    ])
+    setD({ l: l.data || [], p: p.data || [], m: m.data || [], i: i.data || [], pg: pg.data || [] })
+  }
+  useEffect(() => { load() }, [])
+  if (!d) return <p className="mut" style={{ textAlign: 'center' }}>Carregando…</p>
+  const pessoa = (id: string) => d.p.find((x: any) => x.user_id === id)
+  const moto = (id: number) => { const m = d.m.find((x: any) => x.id === id); const i = d.i.find((x: any) => x.moto_id === id); return m ? `${m.modelo}${i?.placa ? ' · ' + i.placa : ''}` : '—' }
+  const ativas = d.l.filter((x: any) => x.status === 'ativa'), enc = d.l.filter((x: any) => x.status !== 'ativa')
+  const prontos = d.p.filter((x: any) => x.status === 'aprovado' && x.contrato_aceito_em && d.pg.some((g: any) => g.user_id === x.user_id && g.tipo === 'caucao' && g.status === 'approved') && !ativas.some((a: any) => a.user_id === x.user_id))
+  const livres = d.m.filter((x: any) => x.disponivel)
+  const subir = async (arq: FileList) => { const out: string[] = []; for (const a of Array.from(arq)) out.push(await up('docs', nomeArq(uid, 'vistoria', a), a)); return out }
+  const entregar = async () => {
+    if (!f.user_id || !f.moto_id || !f.km) return alert('Escolha o locatário, a moto e informe a km')
+    if (!fotos?.length) return alert('Envie as fotos da vistoria')
+    setBusy(true)
+    try {
+      const fotos_retirada = await subir(fotos)
+      const { error } = await sb.from('locacoes').insert({ user_id: f.user_id, moto_id: Number(f.moto_id), km_retirada: Number(f.km), fotos_retirada, vence_em: f.venc })
+      if (error) throw error
+      await sb.from('motos').update({ disponivel: false }).eq('id', Number(f.moto_id))
+      setF({ user_id: '', moto_id: '', km: '', venc: hojeISO() }); setFotos(null); await load()
+    } catch (e: any) { alert(e.message) }
+    setBusy(false)
+  }
+  const devolver = async (l: any, arq: FileList | null) => {
+    const km = prompt('Km do odômetro na devolução:'); if (!km || !arq?.length) return
+    try {
+      const fotos_devolucao = await subir(arq)
+      await sb.from('locacoes').update({ status: 'encerrada', fim: new Date().toISOString(), km_devolucao: Number(km), fotos_devolucao }).eq('id', l.id)
+      await sb.from('motos').update({ disponivel: true }).eq('id', l.moto_id); await load()
+    } catch (e: any) { alert(e.message) }
+  }
+  const ocorrencia = async (l: any) => {
+    const tipo = prompt('Tipo (multa, sinistro, manutencao ou outro):'); if (!tipo) return
+    const descricao = prompt('Descrição:') || ''
+    const valor = Number((prompt('Valor em R$ (0 se não houver):') || '0').replace(',', '.'))
+    const { error } = await sb.from('ocorrencias').insert({ user_id: l.user_id, moto_id: l.moto_id, tipo, descricao, valor })
+    alert(error ? error.message : 'Ocorrência registrada')
+  }
+  const devolverCaucao = async (l: any) => {
+    const v = prompt('Valor da caução a devolver (400 = total; use menos para descontar multas/danos):', '400'); if (v === null) return
+    const obs = prompt('Motivo do desconto (opcional):') || ''
+    const r = await api('reembolsar', { user_id: l.user_id, locacao_id: l.id, valor: Number(v.replace(',', '.')), obs })
+    alert(r.ok ? 'Caução devolvida' : r.error || 'Erro ao devolver'); load()
+  }
+  return (
+    <div>
+      <h3 className="t">Locações</h3>
+      <div className="box">
+        <h4>Entregar moto</h4>
+        <select value={f.user_id} onChange={e => setF({ ...f, user_id: e.target.value })}>
+          <option value="">Locatário (aprovado, caução paga e contrato aceito)</option>
+          {prontos.map((x: any) => <option key={x.user_id} value={x.user_id}>{x.nome}</option>)}
+        </select>
+        <select value={f.moto_id} onChange={e => setF({ ...f, moto_id: e.target.value })}>
+          <option value="">Moto disponível</option>
+          {livres.map((x: any) => <option key={x.id} value={x.id}>{moto(x.id)}</option>)}
+        </select>
+        <input placeholder="Km do odômetro na retirada" inputMode="numeric" value={f.km} onChange={e => setF({ ...f, km: e.target.value })} />
+        <p className="mut">Primeiro vencimento da semana</p>
+        <input type="date" value={f.venc} onChange={e => setF({ ...f, venc: e.target.value })} />
+        <label className="fbtn">📷 Fotos da vistoria{fotos?.length ? ` (${fotos.length})` : ''}<input type="file" multiple accept="image/*" hidden onChange={e => setFotos(e.target.files)} /></label>
+        <p><button disabled={busy} onClick={entregar}>{busy ? 'Salvando…' : 'Entregar moto'}</button></p>
+      </div>
+      <h4>Ativas ({ativas.length})</h4>
+      {ativas.map((l: any) => { const p = pessoa(l.user_id); const n = l.vence_em ? dias(l.vence_em) : 0; return (
+        <div className="box" key={l.id} style={{ maxWidth: 'none' }}>
+          <b>{p?.nome}</b> — {moto(l.moto_id)}<br />
+          <span className="mut">Retirada {dt(l.inicio)} · {l.km_retirada} km · vence {l.vence_em && dt(l.vence_em + 'T12:00:00')}</span> <span className="tag">{n < 0 ? `atraso ${-n}d` : n === 0 ? 'vence hoje' : `em ${n}d`}</span>
+          <p>
+            <button className="sec" onClick={() => ocorrencia(l)}>Registrar multa/sinistro</button>{' '}
+            <label className="fbtn">📷 Receber moto<input type="file" multiple accept="image/*" hidden onChange={e => devolver(l, e.target.files)} /></label>{' '}
+            {p?.celular && <a className="fbtn" target="_blank" rel="noreferrer" href={wa(p.celular, `Olá ${p.nome}! Aqui é da Localeo. Sua semana vence em ${dt(l.vence_em + 'T12:00:00')}. Pague pelo app: ${location.origin}`)}>Lembrar no WhatsApp</a>}
+          </p>
+        </div>
+      ) })}
+      <h4>Encerradas ({enc.length})</h4>
+      {enc.map((l: any) => (
+        <div className="box" key={l.id} style={{ maxWidth: 'none' }}>
+          <b>{pessoa(l.user_id)?.nome}</b> — {moto(l.moto_id)}<br />
+          <span className="mut">{dt(l.inicio)} a {l.fim && dt(l.fim)} · {l.km_retirada} → {l.km_devolucao} km</span>
+          <p>{l.caucao_devolvida != null ? <span className="tag">Caução devolvida: {brl(l.caucao_devolvida)}</span> : <button onClick={() => devolverCaucao(l)}>Devolver caução</button>}</p>
+        </div>
+      ))}
     </div>
   )
 }
@@ -283,23 +470,26 @@ function Painel({ go }: any) {
   const [d, setD] = useState<any>(null)
   useEffect(() => {
     (async () => {
-      const [p, pg, m, o] = await Promise.all([
-        sb.from('perfis').select('user_id,nome,status,created_at'),
+      const [p, pg, m, o, l, i] = await Promise.all([
+        sb.from('perfis').select('user_id,nome,celular,status'),
         sb.from('pagamentos').select('*').order('created_at', { ascending: false }),
-        sb.from('motos').select('id,disponivel'),
-        sb.from('odometros').select('*').order('created_at', { ascending: false }).limit(8),
+        sb.from('motos').select('id,modelo,disponivel'),
+        sb.from('odometros').select('*').order('created_at', { ascending: false }).limit(300),
+        sb.from('locacoes').select('*').eq('status', 'ativa'),
+        sb.from('motos_info').select('*'),
       ])
-      setD({ p: p.data || [], pg: pg.data || [], m: m.data || [], o: o.data || [] })
+      setD({ p: p.data || [], pg: pg.data || [], m: m.data || [], o: o.data || [], l: l.data || [], i: i.data || [] })
     })()
   }, [])
   if (!d) return <p className="mut" style={{ textAlign: 'center' }}>Carregando painel…</p>
-  const nome = (id: string) => d.p.find((x: any) => x.user_id === id)?.nome || 'Sem nome'
+  const pes = (id: string) => d.p.find((x: any) => x.user_id === id)
+  const nome = (id: string) => pes(id)?.nome || 'Sem nome'
   const pagos = d.pg.filter((x: any) => x.status === 'approved')
   const soma = (t?: string) => pagos.filter((x: any) => !t || x.tipo === t).reduce((a: number, x: any) => a + Number(x.valor), 0)
   const conta = (st: string) => d.p.filter((x: any) => x.status === st).length
-  const ultima = (id: string) => pagos.filter((x: any) => x.user_id === id && x.tipo === 'semana').map((x: any) => +new Date(x.created_at)).sort((a: number, b: number) => b - a)[0]
-  const limite = Date.now() - 7 * 864e5
-  const atrasados = d.p.filter((x: any) => x.status === 'aprovado' && (ultima(x.user_id) ?? 0) < limite)
+  const atrasados = d.l.filter((x: any) => x.vence_em && x.vence_em < hojeISO())
+  const kmAtual = (id: string) => d.o.find((x: any) => x.user_id === id)?.km
+  const revisao = d.l.map((x: any) => ({ x, inf: d.i.find((y: any) => y.moto_id === x.moto_id), km: kmAtual(x.user_id) })).filter((r: any) => r.inf?.proxima_revisao_km && r.km >= r.inf.proxima_revisao_km - 150)
   const rot: any = { approved: 'Pago ✓', pending: 'Pendente', in_process: 'Em análise', rejected: 'Recusado' }
   const ver = async (path: string) => { const { data } = await sb.storage.from('docs').createSignedUrl(path, 120); if (data) window.open(data.signedUrl) }
   const K = ({ t, v, al, onClick }: any) => <div className={'kpi' + (al ? ' al' : '')} style={onClick ? { cursor: 'pointer' } : {}} onClick={onClick}><span className="mut">{t}</span><b>{v}</b></div>
@@ -309,28 +499,35 @@ function Painel({ go }: any) {
       <div className="kpis">
         <K t="Cadastros pendentes" v={conta('pendente')} al={conta('pendente') > 0} onClick={() => go('admin')} />
         <K t="Locatários aprovados" v={conta('aprovado')} />
-        <K t="Rejeitados" v={conta('rejeitado')} />
+        <K t="Locações ativas" v={d.l.length} onClick={() => go('locacoes')} />
         <K t="Motos disponíveis" v={`${d.m.filter((x: any) => x.disponivel).length}/${d.m.length}`} onClick={() => go('frota')} />
         <K t="Caução recebida" v={brl(soma('caucao'))} />
         <K t="Semanas recebidas" v={brl(soma('semana'))} />
         <K t="Total recebido" v={brl(soma())} />
-        <K t="Semana sem pagar" v={atrasados.length} al={atrasados.length > 0} />
+        <K t="Semana em atraso" v={atrasados.length} al={atrasados.length > 0} />
       </div>
       {atrasados.length > 0 && (
         <div className="box" style={{ maxWidth: 'none' }}>
-          <h4>⚠️ Sem pagamento da semana nos últimos 7 dias</h4>
-          {atrasados.map((x: any) => <p key={x.user_id} className="mut">{x.nome || 'Sem nome'}</p>)}
+          <h4>⚠️ Semana em atraso</h4>
+          {atrasados.map((x: any) => <p key={x.id} className="mut">{nome(x.user_id)} — venceu em {dt(x.vence_em + 'T12:00:00')}{' '}
+            {pes(x.user_id)?.celular && <a className="fbtn" target="_blank" rel="noreferrer" href={wa(pes(x.user_id).celular, `Olá ${nome(x.user_id)}! Aqui é da Localeo. Sua semana venceu em ${dt(x.vence_em + 'T12:00:00')}. Pague pelo app: ${location.origin}`)}>Cobrar no WhatsApp</a>}</p>)}
+        </div>
+      )}
+      {revisao.length > 0 && (
+        <div className="box" style={{ maxWidth: 'none' }}>
+          <h4>🔧 Revisão chegando</h4>
+          {revisao.map((r: any) => <p key={r.x.id} className="mut">{nome(r.x.user_id)} — {r.inf.placa}: {r.km} km (revisão em {r.inf.proxima_revisao_km} km)</p>)}
         </div>
       )}
       <div className="box" style={{ maxWidth: 'none' }}>
         <h4>Últimos pagamentos</h4>
         {!d.pg.length && <p className="mut">Nenhum pagamento ainda.</p>}
-        {d.pg.slice(0, 8).map((x: any) => <p key={x.id} className="mut">{new Date(x.created_at).toLocaleDateString('pt-BR')} — {nome(x.user_id)} — {x.tipo === 'semana' ? 'Semana' : 'Caução'} {brl(x.valor)} — {rot[x.status] || x.status}</p>)}
+        {d.pg.slice(0, 8).map((x: any) => <p key={x.id} className="mut">{dt(x.created_at)} — {nome(x.user_id)} — {x.tipo === 'semana' ? 'Semana' : 'Caução'} {brl(x.valor)} — {rot[x.status] || x.status}</p>)}
       </div>
       <div className="box" style={{ maxWidth: 'none' }}>
         <h4>Últimas fotos de odômetro</h4>
         {!d.o.length && <p className="mut">Nenhuma foto enviada ainda.</p>}
-        {d.o.map((x: any) => <p key={x.id} className="mut">{new Date(x.created_at).toLocaleDateString('pt-BR')} — {nome(x.user_id)} — {x.km} km <button className="sec" onClick={() => ver(x.foto_path)}>Ver foto</button></p>)}
+        {d.o.slice(0, 8).map((x: any) => <p key={x.id} className="mut">{dt(x.created_at)} — {nome(x.user_id)} — {x.km} km <button className="sec" onClick={() => ver(x.foto_path)}>Ver foto</button></p>)}
       </div>
     </div>
   )
@@ -353,6 +550,7 @@ function Admin() {
             {(p.ia_parecer?.alertas || []).map((a: string, i: number) => <span key={i} className="mut">⚠️ {a}<br /></span>)}</p>
           <p>Status: <span className="tag">{p.status}</span></p>
           <button onClick={() => decidir(p.user_id, 'aprovado')}>✅ Aprovar</button> <button className="on" onClick={() => decidir(p.user_id, 'rejeitado')}>❌ Rejeitar</button>
+          {p.status !== 'pendente' && p.celular && <> <a className="fbtn" target="_blank" rel="noreferrer" href={wa(p.celular, p.status === 'aprovado' ? `Olá ${p.nome}! Seu cadastro na Localeo foi APROVADO ✅. Próximos passos: pagar a caução e assinar o contrato no app: ${location.origin}` : `Olá ${p.nome}! Seu cadastro na Localeo não foi aprovado desta vez. Fale com a gente por aqui para ajustar.`)}>Avisar no WhatsApp</a></>}
         </div>
       ))}
     </div>
@@ -367,6 +565,7 @@ function Rodape() {
           <b style={{ color: '#FFD400' }}>Fale com a gente</b>
           <p className="mut">WhatsApp: <a href="https://wa.me/5531983733004" target="_blank" rel="noreferrer">(31) 98373-3004</a></p>
           <p className="mut">E-mail: <a href="mailto:localeo@outlook.com">localeo@outlook.com</a></p>
+          <Legal />
           <p className="mut">© Localeo · Aluguel de Motos</p>
         </footer>
       </div>
@@ -377,7 +576,7 @@ function Rodape() {
 
 export default function App() {
   const [uid, setUid] = useState<string | null>(null), [perfil, setPerfil] = useState<any>(null)
-  const [isAdmin, setIsAdmin] = useState(false), [aba, setAba] = useState(location.pathname === '/admin' ? 'painel' : 'inicio')
+  const [isAdmin, setIsAdmin] = useState(false), [loc, setLoc] = useState<any>(null), [aba, setAba] = useState(location.pathname === '/admin' ? 'painel' : 'inicio')
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => setUid(data.session?.user.id || null))
     sb.auth.onAuthStateChange((_e, s) => setUid(s?.user.id || null))
@@ -386,6 +585,7 @@ export default function App() {
     if (!uid) return
     setPerfil((await sb.from('perfis').select('*').eq('user_id', uid).maybeSingle()).data)
     setIsAdmin(!!(await sb.rpc('is_admin')).data)
+    setLoc((await sb.from('locacoes').select('*').eq('user_id', uid).eq('status', 'ativa').maybeSingle()).data)
   }
   useEffect(() => { reload() }, [uid])
   useEffect(() => { if (isAdmin) setAba(a => a === 'inicio' ? 'painel' : a) }, [isAdmin])
@@ -399,17 +599,22 @@ export default function App() {
           <Tab id="inicio">Início</Tab>
           {!isAdmin && <Tab id="cadastro">Cadastro</Tab>}
           {!isAdmin && <Tab id="caucao">Caução</Tab>}
+          {!isAdmin && <Tab id="contrato">Contrato</Tab>}
           {!isAdmin && <Tab id="semana">Pagar semana</Tab>}
           {aprovado && <Tab id="odometro">Odômetro</Tab>}
           {isAdmin && <Tab id="painel">Painel</Tab>}
+          {isAdmin && <Tab id="locacoes">Locações</Tab>}
           {isAdmin && <Tab id="frota">Frota</Tab>}
           {isAdmin && <Tab id="admin">Cadastros</Tab>}
           <button className="sec" onClick={() => sb.auth.signOut()}>Sair</button>
         </div>
+        {loc && dias(loc.vence_em) < 0 && <div className="box" style={{ borderColor: '#ff3b30', maxWidth: 'none' }}>⚠️ Sua semana está em atraso há {-dias(loc.vence_em)} dia(s). Pague na aba Pagar semana.</div>}
         {aba === 'inicio' && <><Vitrine /><Passos /></>}
         {aba === 'cadastro' && <Cadastro uid={uid} perfil={perfil} reload={reload} />}
         {aba === 'caucao' && <Pagamento uid={uid} perfil={perfil} />}
-        {aba === 'semana' && <PagarSemana uid={uid} perfil={perfil} />}
+        {aba === 'contrato' && <Contrato uid={uid} perfil={perfil} reload={reload} />}
+        {aba === 'semana' && <PagarSemana uid={uid} perfil={perfil} loc={loc} />}
+        {aba === 'locacoes' && isAdmin && <Locacoes uid={uid} />}
         {aba === 'odometro' && aprovado && <Odometro uid={uid} />}
         {aba === 'painel' && (isAdmin ? <Painel go={setAba} /> : <div className="box"><p>Área restrita ao administrador.</p></div>)}
         {aba === 'frota' && isAdmin && <Frota />}
