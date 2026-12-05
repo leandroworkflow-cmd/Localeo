@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 
 const sb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY)
@@ -33,6 +33,8 @@ button.on{background:#ff3b30;color:#fff}
 .bar button{min-height:42px}
 select{display:block;width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #333;background:#000;color:#fff;font-size:16px}
 a.fbtn{text-decoration:none}
+.scrollbox{max-height:60vh;overflow-y:auto;border:1px solid #333;border-radius:12px;padding:12px;background:#0a0a0a;-webkit-overflow-scrolling:touch;margin:10px 0}
+.scrollbox h4{color:#FFD400;margin:16px 0 6px}
 .thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
 .thumbs a,.thumbs div{flex:0 0 96px;text-align:center;text-decoration:none;color:#9a9a9a;font-size:11px}
 .card .thumbs img{width:96px;height:96px;aspect-ratio:auto;object-fit:cover;border-radius:10px;display:block}
@@ -272,35 +274,133 @@ function Pagamento({ uid, perfil }: any) {
   )
 }
 
-// MODELO de contrato: revisar com um advogado antes de usar.
-function Contrato({ uid, perfil, reload }: any) {
-  const [ok, setOk] = useState(false)
-  if (!perfil) return <div className="box"><p>Finalize o cadastro primeiro.</p></div>
-  const C = [
-    `LOCADORA: Localeo – Aluguel de Motos. LOCATÁRIO: ${perfil.nome}, CPF ${perfil.cpf}.`,
-    '1. Objeto: locação semanal de motocicleta (Honda POP 110i ou outra indicada no termo de retirada), sem condutor, para uso lícito do LOCATÁRIO.',
-    '2. Valor: R$ 220,00 por semana, pagos até o vencimento mostrado no app (aba Pagar semana). O atraso pode gerar cobrança e rescisão.',
-    '3. Caução: R$ 400,00, paga antes da retirada. É devolvida ao fim da locação, após vistoria, podendo ser descontados débitos, multas, danos e valores em aberto.',
-    '4. Uso: é proibido emprestar, sublocar ou deixar terceiros conduzirem a moto, usá-la em atividades ilegais ou conduzi-la sem CNH válida categoria A.',
-    '5. Multas e infrações cometidas durante a locação são de responsabilidade do LOCATÁRIO, que será indicado como condutor.',
-    '6. Manutenção: o LOCATÁRIO envia semanalmente a foto do odômetro no app e leva a moto à revisão quando solicitado. Quedas, mau uso e falta de cuidado correm por conta do LOCATÁRIO.',
-    '7. Acidente, roubo ou furto: avisar a LOCADORA imediatamente e registrar boletim de ocorrência em até 24 horas. Prejuízos não cobertos por seguro, quando houver, são do LOCATÁRIO.',
-    '8. Devolução: na data combinada, nas mesmas condições da retirada, com vistoria por fotos e km registrados.',
-    '9. Rescisão: pela LOCADORA em caso de inadimplência ou descumprimento; pelo LOCATÁRIO com a devolução da moto.',
-    '10. Dados pessoais são tratados conforme a Política de Privacidade (LGPD).',
+// MODELO de contrato: revisar com um advogado antes de usar. Dados da LOCADORA abaixo (troque pelo CNPJ quando abrir a empresa).
+const LOCADORA = { nome: 'Leandro Marcos Pereira, nome fantasia Localeo - Aluguel de Motos', doc: 'CPF 100.850.866-73', endereco: 'Rua Montevideu, 200, bairro Padre Miguel, Santa Luzia - MG', whats: '(31) 98373-3004', email: 'localeo@outlook.com' }
+const CONTRATO_VERSAO = '2.0'
+
+function montaContrato(p: any) {
+  const partes = [
+    `LOCADORA: ${LOCADORA.nome}${LOCADORA.doc ? ', ' + LOCADORA.doc : ''}${LOCADORA.endereco ? ', com endereço em ' + LOCADORA.endereco : ''}, doravante chamada LOCADORA.`,
+    `LOCATÁRIO(A): ${p.nome}, CPF ${p.cpf}, celular ${p.celular}, residente em ${p.endereco}, doravante chamado(a) LOCATÁRIO.`,
+    'As partes combinam o seguinte contrato de locação de motocicleta:',
   ]
-  const aceitar = async () => {
-    const { error } = await sb.from('perfis').update({ contrato_aceito_em: new Date().toISOString() }).eq('user_id', uid)
-    if (error) alert(error.message); else reload()
+  const clausulas: [string, string][] = [
+    ['OBJETO', 'A LOCADORA aluga ao LOCATÁRIO, sem condutor, uma motocicleta Honda POP 110i ou outra moto indicada no Termo de Vistoria e Retirada (modelo, placa, quilometragem e fotos), que faz parte deste contrato. A moto é entregue em bom estado de uso, conforme a vistoria assinada no app.'],
+    ['PRAZO', 'A locação é feita por semanas, renovadas a cada pagamento semanal, até a devolução da moto ou a rescisão do contrato. Cada semana tem 7 dias corridos, contados do vencimento anterior.'],
+    ['VALOR E PAGAMENTO', 'O aluguel é de R$ 220,00 por semana, pago pelo app (Pix, cartão de crédito ou débito) até a data de vencimento mostrada na aba Pagar semana. A LOCADORA pode reajustar o valor das semanas seguintes, com aviso prévio de 7 dias.'],
+    ['ATRASO', 'Valores em atraso podem receber multa de 2% e juros de 1% ao mês. Persistindo o atraso, a LOCADORA pode exigir a devolução imediata da moto e rescindir o contrato, sem prejuízo da cobrança do que for devido.'],
+    ['CAUÇÃO', 'O LOCATÁRIO paga caução de R$ 400,00 antes da retirada da moto. A caução garante o cumprimento deste contrato, não é aluguel antecipado e não rende juros.\nApós a devolução e a vistoria, a caução é devolvida em até 7 dias úteis, descontados valores em aberto, multas, danos, peças faltantes e outros débitos, com a justificativa informada ao LOCATÁRIO. Se os débitos forem maiores que a caução, o LOCATÁRIO paga a diferença.'],
+    ['VISTORIA E RETIRADA', 'Antes de retirar a moto, o LOCATÁRIO confere as fotos e o checklist do estado da moto no app e assina a vistoria. Avarias que não estejam na vistoria e sejam encontradas na devolução presumem-se ocorridas durante a locação. A moto deve ser devolvida nas mesmas condições, salvo o desgaste normal de uso.'],
+    ['USO DA MOTO', 'O LOCATÁRIO deve: (a) conduzir pessoalmente a moto, com CNH categoria A válida; (b) usar capacete e respeitar a legislação de trânsito; (c) arcar com combustível e manter a moto limpa e bem cuidada; (d) guardar a moto em local seguro; (e) enviar toda semana a foto do odômetro pelo app; (f) levar a moto à revisão quando a LOCADORA solicitar.\nRevisões programadas pela LOCADORA ficam por conta dela. Peças e reparos causados por mau uso, queda, falta de cuidado ou descumprimento deste contrato ficam por conta do LOCATÁRIO.'],
+    ['PROIBIÇÕES', 'É proibido: emprestar, sublocar ou deixar terceiros conduzirem a moto; conduzir sob efeito de álcool ou drogas; usar a moto em competições, manobras ou atividades ilegais; modificar a moto, trocar peças ou remover placas, lacres, chassi ou rastreador; sair do país com a moto; vender, penhorar ou dar a moto em garantia.'],
+    ['MULTAS E INFRAÇÕES', 'Multas, pontos e taxas de infrações cometidas durante a locação são do LOCATÁRIO. A LOCADORA indicará o LOCATÁRIO como condutor infrator e poderá cobrar os valores que pagar por ele. Pedágios, estacionamentos e remoções também são do LOCATÁRIO.'],
+    ['ACIDENTE, ROUBO E FURTO', `Em caso de acidente, roubo, furto ou dano, o LOCATÁRIO avisa a LOCADORA na hora pelo WhatsApp ${LOCADORA.whats} e registra boletim de ocorrência em até 24 horas, entregando a cópia. Em roubo ou furto, entrega também as chaves e os documentos.\nA falta de aviso ou de boletim, a perda de chaves ou documentos e o uso em desacordo com este contrato tornam o LOCATÁRIO responsável pelos prejuízos. O LOCATÁRIO responde pelos danos causados a terceiros durante o uso da moto, salvo cobertura de seguro, quando houver.`],
+    ['SEGURO E RASTREAMENTO', 'Se a LOCADORA contratar seguro para a moto, valem as condições da apólice (coberturas, franquia e exclusões), que serão informadas ao LOCATÁRIO. Franquia e prejuízos não cobertos, quando causados por culpa, dolo ou descumprimento deste contrato, são do LOCATÁRIO.\nA LOCADORA pode instalar rastreador na moto e usar a localização para segurança, cobrança e recuperação em caso de roubo, furto ou apropriação indevida.'],
+    ['DOCUMENTOS DA MOTO', 'A LOCADORA mantém em dia o IPVA e o licenciamento. O LOCATÁRIO deve portar o documento da moto (CRLV) durante o uso e devolvê-lo junto com a moto.'],
+    ['SEM VÍNCULO', 'Esta locação é civil e não cria vínculo de emprego, sociedade ou representação. Se o LOCATÁRIO usar a moto para trabalhar (entregas, aplicativos ou outras atividades), responde sozinho por suas obrigações, ganhos, tributos e contratos com terceiros.'],
+    ['DEVOLUÇÃO', 'O LOCATÁRIO pode devolver a moto quando quiser, avisando a LOCADORA com pelo menos 24 horas de antecedência e pagando os valores em aberto até a data da devolução. A devolução é feita no local indicado pela LOCADORA, com a moto, as chaves, os documentos e os acessórios, e com nova vistoria por fotos e quilometragem.\nA moto não devolvida na data devida é considerada em posse indevida, e a LOCADORA pode tomar as medidas legais cabíveis, inclusive a busca e apreensão.'],
+    ['RESCISÃO', 'A LOCADORA pode rescindir o contrato e retomar a moto, sem aviso prévio, em caso de atraso, uso proibido, dados falsos no cadastro, CNH vencida ou suspensa, ou descumprimento deste contrato. O LOCATÁRIO pode rescindir devolvendo a moto na forma da cláusula anterior.'],
+    ['DADOS PESSOAIS', `A LOCADORA trata os dados do LOCATÁRIO (cadastro, documentos, fotos, pagamentos e localização da moto) para executar este contrato, cobrar, cumprir obrigações legais e proteger a moto, conforme a Política de Privacidade do site. Os direitos do titular podem ser exercidos pelo e-mail ${LOCADORA.email}.`],
+    ['ASSINATURA ELETRÔNICA', 'As partes aceitam a assinatura eletrônica feita no app, registrada com data e hora, nome, CPF, imagem da assinatura e impressão digital (hash) do texto deste contrato, como prova de que o LOCATÁRIO leu e concorda com ele. Uma cópia em PDF pode ser baixada no app.'],
+    ['DISPOSIÇÕES GERAIS E FORO', 'Este contrato, o Termo de Vistoria e a Política de Privacidade formam o acordo completo entre as partes. As comunicações são feitas pelo app, WhatsApp e e-mail informados no cadastro. Fica eleito o foro da comarca do domicílio do LOCATÁRIO para resolver dúvidas deste contrato.'],
+  ]
+  const texto = [...partes, ...clausulas.map(([t, c], i) => `CLÁUSULA ${i + 1} - ${t}\n${c}`)].join('\n\n')
+  return { partes, clausulas, texto }
+}
+const sha = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => b.toString(16).padStart(2, '0')).join('')
+
+function Assinatura({ onChange }: any) {
+  const c = useRef<HTMLCanvasElement>(null), d = useRef(false)
+  const pos = (e: any) => { const r = c.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) * (600 / r.width), y: (e.clientY - r.top) * (200 / r.height) } }
+  const ini = (e: any) => { d.current = true; const x = c.current!.getContext('2d')!, p = pos(e); x.beginPath(); x.moveTo(p.x, p.y); c.current!.setPointerCapture(e.pointerId) }
+  const mov = (e: any) => { if (!d.current) return; const x = c.current!.getContext('2d')!, p = pos(e); x.lineWidth = 3; x.lineCap = 'round'; x.strokeStyle = '#000'; x.lineTo(p.x, p.y); x.stroke() }
+  const fim = () => { if (!d.current) return; d.current = false; onChange(c.current!.toDataURL('image/png')) }
+  const limpar = () => { c.current!.getContext('2d')!.clearRect(0, 0, 600, 200); onChange('') }
+  return (
+    <div>
+      <canvas ref={c} width={600} height={200} style={{ width: '100%', height: 'auto', background: '#fff', borderRadius: 10, touchAction: 'none', display: 'block' }} onPointerDown={ini} onPointerMove={mov} onPointerUp={fim} onPointerLeave={fim} />
+      <button className="sec" style={{ marginTop: 6 }} onClick={limpar}>Limpar assinatura</button>
+    </div>
+  )
+}
+
+function Contrato({ uid, perfil, reload }: any) {
+  const [fim, setFim] = useState(false), [ok, setOk] = useState(false), [sig, setSig] = useState(''), [busy, setBusy] = useState(false)
+  if (!perfil) return <div className="box"><p>Finalize o cadastro primeiro.</p></div>
+  const { partes, clausulas, texto } = montaContrato(perfil)
+  const assinado = !!perfil.contrato_assinatura_path
+  const quando = (x: any) => new Date(x).toLocaleString('pt-BR')
+  const assinar = async () => {
+    if (!fim) return alert('Role o contrato até o final para ler tudo.')
+    if (!ok) return alert('Marque que leu e concorda com o contrato.')
+    if (!sig) return alert('Faça sua assinatura no campo.')
+    setBusy(true)
+    try {
+      const blob = await (await fetch(sig)).blob()
+      const path = `${uid}/assinatura-contrato-${Date.now()}.png`
+      const up1 = await sb.storage.from('docs').upload(path, blob, { contentType: 'image/png' })
+      if (up1.error) throw up1.error
+      const { error } = await sb.from('perfis').update({ contrato_aceito_em: new Date().toISOString(), contrato_assinatura_path: path, contrato_hash: await sha(texto), contrato_versao: CONTRATO_VERSAO }).eq('user_id', uid)
+      if (error) throw error
+      await reload()
+    } catch (e: any) { alert(e.message) }
+    setBusy(false)
+  }
+  const imagemAssinatura = async () => {
+    if (sig) return sig
+    if (!perfil.contrato_assinatura_path) return ''
+    const { data } = await sb.storage.from('docs').download(perfil.contrato_assinatura_path)
+    if (!data) return ''
+    return await new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(data) })
+  }
+  const baixar = async () => {
+    const { jsPDF } = await import('jspdf')
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+    const M = 18, MW = 174
+    let y = 20
+    const txt = (t: string, size = 10, bold = false, gap = 1.5) => {
+      doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size)
+      const lh = size * 0.5
+      for (const ln of doc.splitTextToSize(t, MW)) { if (y + lh > 282) { doc.addPage(); y = 20 } doc.text(ln, M, y); y += lh }
+      y += gap
+    }
+    txt('CONTRATO DE LOCAÇÃO DE MOTOCICLETA', 14, true, 4)
+    partes.forEach(p => txt(p))
+    clausulas.forEach(([t, c], i) => { y += 2; txt(`CLÁUSULA ${i + 1} - ${t}`, 10, true, 0.5); c.split('\n').forEach(l => txt(l)) })
+    y += 6
+    if (y > 240) { doc.addPage(); y = 20 }
+    if (assinado) {
+      const img = await imagemAssinatura()
+      if (img) { doc.addImage(img, 'PNG', M, y, 60, 20); y += 22 }
+      txt(`Assinado eletronicamente por ${perfil.nome}, CPF ${perfil.cpf}, em ${quando(perfil.contrato_aceito_em)}.`, 9)
+      txt(`Versão ${perfil.contrato_versao || CONTRATO_VERSAO}. Impressão digital do texto (SHA-256): ${perfil.contrato_hash}`, 8)
+    } else txt('MINUTA SEM ASSINATURA - este documento só vale depois de assinado no app.', 9, true)
+    doc.save(assinado ? 'contrato-localeo-assinado.pdf' : 'contrato-localeo-minuta.pdf')
   }
   return (
-    <div className="box">
-      <h3>Contrato de locação</h3>
-      {C.map((t, i) => <p key={i} className="mut">{t}</p>)}
-      {perfil.contrato_aceito_em
-        ? <p>✅ Contrato aceito em {dt(perfil.contrato_aceito_em)}.</p>
-        : <><label className="mut"><input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} style={{ display: 'inline', width: 'auto', marginRight: 8 }} />Li e aceito o contrato</label>
-          <p><button disabled={!ok} onClick={aceitar}>Aceitar e assinar</button></p></>}
+    <div className="box" style={{ maxWidth: 720 }}>
+      <h3>Contrato de locação de motocicleta</h3>
+      {!assinado && <p className="mut">Role o contrato até o final para liberar a assinatura.</p>}
+      <div className="scrollbox" onScroll={e => { const t = e.currentTarget; if (t.scrollTop + t.clientHeight >= t.scrollHeight - 8) setFim(true) }}>
+        {partes.map((p, i) => <p key={i} className="mut">{p}</p>)}
+        {clausulas.map(([t, c], i) => (
+          <div key={i}><h4>Cláusula {i + 1} - {t}</h4>{c.split('\n').map((l, j) => <p key={j} className="mut">{l}</p>)}</div>
+        ))}
+        <p className="mut" style={{ textAlign: 'center' }}>Fim do contrato</p>
+      </div>
+      {assinado ? (
+        <>
+          <p>✅ Contrato assinado por <b>{perfil.nome}</b> em {quando(perfil.contrato_aceito_em)}.</p>
+          <button onClick={baixar}>⬇️ Baixar contrato em PDF</button>
+        </>
+      ) : (
+        <>
+          <label className="mut"><input type="checkbox" disabled={!fim} checked={ok} onChange={e => setOk(e.target.checked)} style={{ display: 'inline', width: 'auto', marginRight: 8 }} />Li todo o contrato e concordo com as cláusulas.</label>
+          <p className="mut">Assine com o dedo ou o mouse:</p>
+          <Assinatura onChange={setSig} />
+          <p><button disabled={busy || !fim} onClick={assinar}>{busy ? 'Assinando…' : 'Assinar contrato'}</button> <button className="sec" onClick={baixar}>Baixar minuta em PDF</button></p>
+        </>
+      )}
     </div>
   )
 }
@@ -636,7 +736,7 @@ function Admin() {
       {lista.map(p => (
         <div key={p.user_id} className="box">
           <b>{p.nome}</b> — {p.cpf} — {p.celular}<br /><span className="mut">{p.endereco}</span><p>
-            <button className="sec" onClick={() => ver(p.cnh_path)}>Ver CNH</button> <button className="sec" onClick={() => ver(p.comprovante_path)}>Ver comprovante</button></p>
+            <button className="sec" onClick={() => ver(p.cnh_path)}>Ver CNH</button> <button className="sec" onClick={() => ver(p.comprovante_path)}>Ver comprovante</button>{p.contrato_assinatura_path && <> <button className="sec" onClick={() => ver(p.contrato_assinatura_path)}>Ver assinatura do contrato</button></>}</p>
           <p>🤖 IA: <b>{p.ia_parecer?.recomendacao || '—'}</b> (score {p.ia_parecer?.score ?? '?'})<br />
             {(p.ia_parecer?.alertas || []).map((a: string, i: number) => <span key={i} className="mut">⚠️ {a}<br /></span>)}</p>
           <p>Status: <span className="tag">{p.status}</span></p>
